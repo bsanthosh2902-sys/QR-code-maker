@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>QR Code Maker</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0f13;
+      --surface: #1a1a24;
+      --surface2: #242432;
+      --surface3: #2e2e40;
+      --border: rgba(255,255,255,0.08);
+      --border2: rgba(255,255,255,0.14);
+      --text: #f0f0f8;
+      --text2: rgba(240,240,248,0.6);
+      --text3: rgba(240,240,248,0.35);
+      --accent: #7c6af7;
+      --accent2: #a78bfa;
+      --accent-glow: rgba(124,106,247,0.3);
+      --green: #34d399;
+      --red: #f87171;
+      --radius: 12px;
+      --radius-lg: 16px;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px 60px;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      top: -200px; left: 50%;
+      transform: translateX(-50%);
+      width: 600px; height: 600px;
+      background: radial-gradient(circle, rgba(124,106,247,0.12) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 920px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* HEADER */
+    .header { text-align: center; margin-bottom: 40px; }
+    .header-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(124,106,247,0.15);
+      border: 1px solid rgba(124,106,247,0.3);
+      border-radius: 20px; padding: 5px 14px;
+      font-size: 12px; font-weight: 500; color: var(--accent2);
+      margin-bottom: 16px;
+    }
+    .badge-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--accent2); animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.8); }
+    }
+    .header h1 {
+      font-size: 42px; font-weight: 700; letter-spacing: -1.5px;
+      background: linear-gradient(135deg, #fff 30%, var(--accent2) 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text; line-height: 1.1;
+    }
+    .header p { color: var(--text2); font-size: 15px; margin-top: 10px; }
+
+    /* MAIN CARD */
+    .main-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+
+    /* TABS */
+    .tabs {
+      display: flex; border-bottom: 1px solid var(--border);
+      padding: 0 24px; gap: 2px; overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab {
+      padding: 14px 14px; font-size: 13px; font-weight: 500;
+      color: var(--text2); cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: color 0.2s, border-color 0.2s;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .tab:hover { color: var(--text); }
+    .tab.active { color: var(--accent2); border-bottom-color: var(--accent2); }
+
+    /* CONTENT */
+    .content {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+    }
+
+    /* LEFT */
+    .inputs-panel {
+      padding: 28px;
+      border-right: 1px solid var(--border);
+    }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    .form-group { margin-bottom: 18px; }
+    .form-label {
+      font-size: 12px; font-weight: 600; color: var(--text2);
+      text-transform: uppercase; letter-spacing: 0.5px;
+      margin-bottom: 8px; display: block;
+    }
+    .form-input, .form-select, .form-textarea {
+      width: 100%; background: var(--surface2);
+      border: 1px solid var(--border2); border-radius: var(--radius);
+      padding: 11px 14px; color: var(--text); font-size: 14px;
+      font-family: inherit; outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .form-input:focus, .form-select:focus, .form-textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+    .form-input::placeholder, .form-textarea::placeholder { color: var(--text3); }
+    .form-select { appearance: none; cursor: pointer; }
+    .form-textarea { resize: vertical; min-height: 80px; line-height: 1.5; }
+
+    .select-wrap { position: relative; }
+    .select-wrap::after {
+      content: '▾'; position: absolute; right: 12px; top: 50%;
+      transform: translateY(-50%); color: var(--text3);
+      pointer-events: none; font-size: 12px;
+    }
+
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+    /* Location map hint */
+    .location-hint {
+      background: rgba(124,106,247,0.08);
+      border: 1px solid rgba(124,106,247,0.2);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      margin-bottom: 18px;
+      font-size: 12px;
+      color: var(--text2);
+      line-height: 1.6;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .location-hint-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+
+    /* GPS button */
+    .gps-btn {
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px 14px;
+      background: rgba(124,106,247,0.15);
+      border: 1px solid rgba(124,106,247,0.3);
+      border-radius: var(--radius);
+      color: var(--accent2); font-size: 13px; font-weight: 500;
+      font-family: inherit; cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+      width: 100%; justify-content: center;
+      margin-bottom: 18px;
+    }
+    .gps-btn:hover {
+      background: rgba(124,106,247,0.25);
+      border-color: rgba(124,106,247,0.5);
+    }
+    .gps-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Divider */
+    .or-divider {
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 18px; color: var(--text3); font-size: 12px;
+    }
+    .or-divider::before, .or-divider::after {
+      content: ''; flex: 1; height: 1px;
+      background: var(--border);
+    }
+
+    /* COLOR */
+    .color-input-wrap {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--surface2); border: 1px solid var(--border2);
+      border-radius: var(--radius); padding: 8px 12px;
+      flex: 1; cursor: pointer; transition: border-color 0.2s;
+    }
+    .color-swatch {
+      width: 24px; height: 24px; border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.2); flex-shrink: 0;
+    }
+    .color-hex { font-size: 13px; color: var(--text2); font-family: 'Courier New', monospace; }
+    input[type="color"] { display: none; }
+
+    /* SLIDER */
+    .slider-row { display: flex; align-items: center; gap: 12px; }
+    .form-range {
+      flex: 1; appearance: none; height: 4px; border-radius: 2px;
+      background: var(--surface3); outline: none; cursor: pointer;
+    }
+    .form-range::-webkit-slider-thumb {
+      appearance: none; width: 18px; height: 18px; border-radius: 50%;
+      background: var(--accent); border: 2px solid rgba(255,255,255,0.2);
+      cursor: pointer; transition: transform 0.1s;
+    }
+    .form-range::-webkit-slider-thumb:hover { transform: scale(1.15); }
+    .range-val { font-size: 13px; font-weight: 600; color: var(--accent2); min-width: 40px; text-align: right; }
+
+    /* TOGGLE */
+    .toggle-wrap { display: flex; align-items: center; gap: 8px; }
+    .toggle-label { font-size: 13px; color: var(--text2); }
+    .toggle {
+      width: 40px; height: 22px; background: var(--surface3);
+      border-radius: 11px; position: relative; cursor: pointer;
+      transition: background 0.2s; flex-shrink: 0;
+      border: 1px solid var(--border2);
+    }
+    .toggle.on { background: var(--accent); border-color: var(--accent); }
+    .toggle-knob {
+      width: 16px; height: 16px; border-radius: 50%; background: white;
+      position: absolute; top: 2px; left: 3px;
+      transition: left 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+    }
+    .toggle.on .toggle-knob { left: 19px; }
+
+    /* DIVIDER */
+    .section-divider {
+      border-top: 1px solid var(--border); margin: 20px 0; padding-top: 20px;
+    }
+
+    /* GENERATE BTN */
+    .gen-btn {
+      width: 100%; padding: 14px;
+      background: linear-gradient(135deg, var(--accent) 0%, #a78bfa 100%);
+      border: none; border-radius: var(--radius);
+      color: white; font-size: 15px; font-weight: 600;
+      font-family: inherit; cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s, box-shadow 0.2s;
+      margin-top: 8px;
+      box-shadow: 0 4px 20px rgba(124,106,247,0.35);
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .gen-btn:hover { opacity: 0.9; box-shadow: 0 6px 28px rgba(124,106,247,0.5); }
+    .gen-btn:active { transform: scale(0.98); }
+
+    /* RIGHT */
+    .output-panel {
+      padding: 28px;
+      display: flex; flex-direction: column; align-items: center;
+    }
+
+    .qr-frame {
+      width: 240px; height: 240px; background: white;
+      border-radius: var(--radius-lg);
+      display: flex; align-items: center; justify-content: center;
+      position: relative;
+      box-shadow: 0 0 0 6px rgba(255,255,255,0.05), 0 20px 50px rgba(0,0,0,0.5);
+      margin-bottom: 20px; overflow: hidden;
+    }
+    #qrcode { display: flex; align-items: center; justify-content: center; }
+    #qrcode canvas, #qrcode img { border-radius: 4px; }
+
+    .qr-placeholder {
+      display: flex; flex-direction: column; align-items: center;
+      gap: 12px; color: #ccc;
+    }
+    .qr-placeholder-icon { width: 60px; height: 60px; opacity: 0.25; }
+    .qr-placeholder p { font-size: 12px; color: #999; text-align: center; max-width: 120px; }
+
+    .qr-corner {
+      position: absolute; width: 18px; height: 18px;
+      border-color: var(--accent); border-style: solid; opacity: 0.7;
+    }
+    .qr-corner.tl { top: 6px; left: 6px; border-width: 2px 0 0 2px; border-radius: 4px 0 0 0; }
+    .qr-corner.tr { top: 6px; right: 6px; border-width: 2px 2px 0 0; border-radius: 0 4px 0 0; }
+    .qr-corner.bl { bottom: 6px; left: 6px; border-width: 0 0 2px 2px; border-radius: 0 0 0 4px; }
+    .qr-corner.br { bottom: 6px; right: 6px; border-width: 0 2px 2px 0; border-radius: 0 0 4px 0; }
+
+    .qr-info { text-align: center; width: 100%; margin-bottom: 20px; }
+    .qr-type-badge {
+      display: inline-block;
+      background: rgba(124,106,247,0.15);
+      border: 1px solid rgba(124,106,247,0.25);
+      border-radius: 20px; padding: 4px 12px;
+      font-size: 11px; font-weight: 600; color: var(--accent2);
+      text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;
+    }
+    .qr-size-info { font-size: 12px; color: var(--text3); }
+
+    .dl-buttons { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+    .dl-btn {
+      display: flex; align-items: center; gap: 10px;
+      padding: 11px 16px;
+      background: var(--surface2); border: 1px solid var(--border2);
+      border-radius: var(--radius);
+      color: var(--text); font-size: 13px; font-weight: 500;
+      font-family: inherit; cursor: pointer; text-decoration: none;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .dl-btn:hover { background: var(--surface3); border-color: rgba(255,255,255,0.2); }
+    .dl-btn-icon { font-size: 16px; flex-shrink: 0; }
+    .dl-btn-text { flex: 1; }
+    .dl-btn-ext { font-size: 11px; color: var(--text3); }
+
+    /* TOAST */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--surface); border: 1px solid var(--border2);
+      border-radius: var(--radius); padding: 10px 20px;
+      font-size: 14px; font-weight: 500;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4); z-index: 1000;
+      transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+    .toast-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+
+    /* HISTORY */
+    .history-section { margin-top: 32px; width: 100%; }
+    .section-title {
+      font-size: 11px; font-weight: 600; color: var(--text3);
+      text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .clear-btn {
+      font-size: 11px; color: var(--text3); cursor: pointer;
+      background: none; border: none; font-family: inherit;
+      text-transform: uppercase; letter-spacing: 0.4px; transition: color 0.15s;
+    }
+    .clear-btn:hover { color: var(--red); }
+    .history-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .history-item {
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 8px; cursor: pointer;
+      transition: border-color 0.15s, background 0.15s; overflow: hidden;
+    }
+    .history-item:hover { border-color: var(--accent); background: var(--surface3); }
+    .history-qr {
+      width: 100%; aspect-ratio: 1; background: white; border-radius: 6px;
+      margin-bottom: 6px; overflow: hidden; display: flex;
+      align-items: center; justify-content: center;
+    }
+    .history-qr img, .history-qr canvas { width: 100% !important; height: 100% !important; }
+    .history-label { font-size: 10px; color: var(--text3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .footer {
+      text-align: center; margin-top: 40px;
+      font-size: 12px; color: var(--text3);
+    }
+
+    @media (max-width: 700px) {
+      .content { grid-template-columns: 1fr; }
+      .inputs-panel { border-right: none; border-bottom: 1px solid var(--border); }
+      .header h1 { font-size: 28px; }
+      .form-row { grid-template-columns: 1fr; }
+      .history-grid { grid-template-columns: repeat(3, 1fr); }
+      .tabs { padding: 0 12px; }
+      .tab { padding: 13px 10px; font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="toast" id="toast">
+  <div class="toast-dot"></div>
+  <span id="toast-msg">Done!</span>
+</div>
+
+<div class="container">
+
+  <div class="header">
+    <div class="header-badge">
+      <div class="badge-dot"></div>
+      Free &amp; Open Source
+    </div>
+    <h1>QR Code Maker</h1>
+    <p>Generate beautiful QR codes for URLs, text, Wi-Fi, contacts, location &amp; more</p>
+  </div>
+
+  <div class="main-card">
+
+    <!-- TABS -->
+    <div class="tabs">
+      <div class="tab active" data-tab="url">🔗 URL</div>
+      <div class="tab" data-tab="text">📝 Text</div>
+      <div class="tab" data-tab="wifi">📶 Wi-Fi</div>
+      <div class="tab" data-tab="contact">👤 Contact</div>
+      <div class="tab" data-tab="email">✉️ Email</div>
+      <div class="tab" data-tab="sms">💬 SMS</div>
+      <div class="tab" data-tab="location">📍 Location</div>
+      <div class="tab" data-tab="instagram">📸 Instagram</div>
+    </div>
+
+    <div class="content">
+
+      <!-- LEFT PANEL -->
+      <div class="inputs-panel">
+
+        <!-- URL -->
+        <div class="tab-content active" id="tab-url">
+          <div class="form-group">
+            <label class="form-label">Website URL</label>
+            <input type="url" class="form-input" id="url-input" placeholder="https://example.com" value="https://example.com" />
+          </div>
+        </div>
+
+        <!-- TEXT -->
+        <div class="tab-content" id="tab-text">
+          <div class="form-group">
+            <label class="form-label">Text Content</label>
+            <textarea class="form-textarea" id="text-input" placeholder="Enter any text here..."></textarea>
+          </div>
+        </div>
+
+        <!-- WIFI -->
+        <div class="tab-content" id="tab-wifi">
+          <div class="form-group">
+            <label class="form-label">Network Name (SSID)</label>
+            <input type="text" class="form-input" id="wifi-ssid" placeholder="MyHomeNetwork" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Password</label>
+            <input type="text" class="form-input" id="wifi-pass" placeholder="password123" />
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Security</label>
+              <div class="select-wrap">
+                <select class="form-select" id="wifi-security">
+                  <option value="WPA">WPA/WPA2</option>
+                  <option value="WEP">WEP</option>
+                  <option value="nopass">None</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Hidden Network</label>
+              <div style="margin-top:6px">
+                <div class="toggle-wrap">
+                  <div class="toggle" id="wifi-hidden-toggle" onclick="this.classList.toggle('on')">
+                    <div class="toggle-knob"></div>
+                  </div>
+                  <span class="toggle-label">Hidden SSID</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CONTACT -->
+        <div class="tab-content" id="tab-contact">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">First Name</label>
+              <input type="text" class="form-input" id="contact-first" placeholder="John" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Last Name</label>
+              <input type="text" class="form-input" id="contact-last" placeholder="Doe" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Phone</label>
+            <input type="tel" class="form-input" id="contact-phone" placeholder="+1 234 567 8900" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email</label>
+            <input type="email" class="form-input" id="contact-email" placeholder="john@example.com" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Website</label>
+            <input type="url" class="form-input" id="contact-url" placeholder="https://example.com" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Organization</label>
+            <input type="text" class="form-input" id="contact-org" placeholder="Company Name" />
+          </div>
+        </div>
+
+        <!-- EMAIL -->
+        <div class="tab-content" id="tab-email">
+          <div class="form-group">
+            <label class="form-label">To Address</label>
+            <input type="email" class="form-input" id="email-to" placeholder="recipient@example.com" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Subject</label>
+            <input type="text" class="form-input" id="email-subject" placeholder="Hello there!" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Body</label>
+            <textarea class="form-textarea" id="email-body" placeholder="Email message..."></textarea>
+          </div>
+        </div>
+
+        <!-- SMS -->
+        <div class="tab-content" id="tab-sms">
+          <div class="form-group">
+            <label class="form-label">Phone Number</label>
+            <input type="tel" class="form-input" id="sms-phone" placeholder="+1 234 567 8900" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Message</label>
+            <textarea class="form-textarea" id="sms-msg" placeholder="Your message here..."></textarea>
+          </div>
+        </div>
+
+        <!-- ✦ LOCATION TAB ✦ -->
+        <div class="tab-content" id="tab-location">
+
+          <div class="location-hint">
+            <span class="location-hint-icon">💡</span>
+            <span>The QR code will open <strong>Google Maps</strong> at the specified location. You can enter coordinates or an address.</span>
+          </div>
+
+          <!-- GPS Auto-detect -->
+          <button class="gps-btn" id="gps-btn" onclick="detectGPS()">
+            <span>🎯</span> Use My Current Location
+          </button>
+
+          <div class="or-divider">or enter manually</div>
+
+          <!-- Mode selector -->
+          <div class="form-group">
+            <label class="form-label">Input Method</label>
+            <div class="select-wrap">
+              <select class="form-select" id="location-mode" onchange="toggleLocationMode()">
+                <option value="address">📮 Address / Place Name</option>
+                <option value="coords">🌐 Latitude & Longitude</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Address mode -->
+          <div id="location-address-fields">
+            <div class="form-group">
+              <label class="form-label">Address or Place Name</label>
+              <input type="text" class="form-input" id="location-address" placeholder="e.g. Eiffel Tower, Paris or 123 Main St, New York" />
+            </div>
+          </div>
+
+          <!-- Coords mode -->
+          <div id="location-coords-fields" style="display:none">
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Latitude</label>
+                <input type="number" class="form-input" id="location-lat" placeholder="e.g. 13.0827" step="any" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Longitude</label>
+                <input type="number" class="form-input" id="location-lng" placeholder="e.g. 80.2707" step="any" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Zoom Level <span style="color:var(--text3);font-weight:400;text-transform:none;letter-spacing:0">(optional, 1–20)</span></label>
+              <div class="slider-row">
+                <input type="range" class="form-range" id="location-zoom" min="1" max="20" value="15" />
+                <span class="range-val" id="location-zoom-val">15</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Label <span style="color:var(--text3);font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
+            <input type="text" class="form-input" id="location-label" placeholder="e.g. Our Office, Meet here" />
+          </div>
+
+        </div>
+        <!-- END LOCATION -->
+
+        <!-- INSTAGRAM TAB -->
+        <div class="tab-content" id="tab-instagram">
+
+          <div class="location-hint" style="background:rgba(225,48,108,0.08);border-color:rgba(225,48,108,0.25);">
+            <span class="location-hint-icon">📸</span>
+            <span>Generate a QR code that opens an <strong>Instagram profile, post, reel, or hashtag</strong> directly in the app or browser.</span>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Link Type</label>
+            <div class="select-wrap">
+              <select class="form-select" id="ig-type" onchange="updateIGPreview()">
+                <option value="profile">👤 Profile</option>
+                <option value="post">🖼️ Post / Reel</option>
+                <option value="hashtag">🏷️ Hashtag</option>
+                <option value="custom">🔗 Custom Instagram URL</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Profile -->
+          <div id="ig-profile-fields">
+            <div class="form-group">
+              <label class="form-label">Username</label>
+              <div style="position:relative">
+                <span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text3);font-size:15px;pointer-events:none">@</span>
+                <input type="text" class="form-input" id="ig-username" placeholder="yourhandle" style="padding-left:28px" oninput="updateIGPreview()" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Post -->
+          <div id="ig-post-fields" style="display:none">
+            <div class="form-group">
+              <label class="form-label">Post / Reel URL or Shortcode</label>
+              <input type="text" class="form-input" id="ig-post" placeholder="https://instagram.com/p/ABC123 or just ABC123" oninput="updateIGPreview()" />
+              <div style="font-size:11px;color:var(--text3);margin-top:6px">Paste the full post URL or just the shortcode after /p/</div>
+            </div>
+          </div>
+
+          <!-- Hashtag -->
+          <div id="ig-hashtag-fields" style="display:none">
+            <div class="form-group">
+              <label class="form-label">Hashtag</label>
+              <div style="position:relative">
+                <span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text3);font-size:15px;pointer-events:none">#</span>
+                <input type="text" class="form-input" id="ig-hashtag" placeholder="travel" style="padding-left:28px" oninput="updateIGPreview()" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Custom -->
+          <div id="ig-custom-fields" style="display:none">
+            <div class="form-group">
+              <label class="form-label">Full Instagram URL</label>
+              <input type="url" class="form-input" id="ig-custom" placeholder="https://instagram.com/..." oninput="updateIGPreview()" />
+            </div>
+          </div>
+
+          <!-- Live preview of URL -->
+          <div id="ig-preview-box" style="background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);padding:10px 14px;font-size:12px;color:var(--text3);word-break:break-all;margin-top:4px;display:none">
+            <span style="color:var(--accent2);font-weight:600;font-size:10px;letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:4px">QR will link to</span>
+            <span id="ig-preview-url"></span>
+          </div>
+
+        </div>
+        <!-- END INSTAGRAM -->
+
+        <!-- SHARED CUSTOMIZATION -->
+        <div class="section-divider">
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">QR Color</label>
+              <div class="color-input-wrap" onclick="document.getElementById('qr-color').click()">
+                <div class="color-swatch" id="qr-color-swatch" style="background:#000000"></div>
+                <span class="color-hex" id="qr-color-hex">#000000</span>
+              </div>
+              <input type="color" id="qr-color" value="#000000" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Background</label>
+              <div class="color-input-wrap" onclick="document.getElementById('bg-color').click()">
+                <div class="color-swatch" id="bg-color-swatch" style="background:#ffffff"></div>
+                <span class="color-hex" id="bg-color-hex">#ffffff</span>
+              </div>
+              <input type="color" id="bg-color" value="#ffffff" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Size</label>
+            <div class="slider-row">
+              <input type="range" class="form-range" id="qr-size" min="128" max="512" value="256" step="32" />
+              <span class="range-val" id="qr-size-val">256px</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Error Correction</label>
+            <div class="select-wrap">
+              <select class="form-select" id="error-level">
+                <option value="L">Low (7%) — More data capacity</option>
+                <option value="M" selected>Medium (15%) — Balanced</option>
+                <option value="Q">Quartile (25%) — Better recovery</option>
+                <option value="H">High (30%) — Maximum recovery</option>
+              </select>
+            </div>
+          </div>
+
+        </div>
+
+        <button class="gen-btn" onclick="generateQR()">
+          <span>✦</span> Generate QR Code
+        </button>
+
+      </div>
+
+      <!-- RIGHT: OUTPUT -->
+      <div class="output-panel">
+
+        <div class="qr-frame" id="qr-frame">
+          <div class="qr-corner tl"></div>
+          <div class="qr-corner tr"></div>
+          <div class="qr-corner bl"></div>
+          <div class="qr-corner br"></div>
+          <div id="qrcode">
+            <div class="qr-placeholder">
+              <svg class="qr-placeholder-icon" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="10" y="10" width="35" height="35" rx="4" stroke="#888" stroke-width="6"/>
+                <rect x="20" y="20" width="15" height="15" rx="2" fill="#888"/>
+                <rect x="55" y="10" width="35" height="35" rx="4" stroke="#888" stroke-width="6"/>
+                <rect x="65" y="20" width="15" height="15" rx="2" fill="#888"/>
+                <rect x="10" y="55" width="35" height="35" rx="4" stroke="#888" stroke-width="6"/>
+                <rect x="20" y="65" width="15" height="15" rx="2" fill="#888"/>
+                <rect x="55" y="55" width="10" height="10" rx="2" fill="#888"/>
+                <rect x="70" y="55" width="10" height="10" rx="2" fill="#888"/>
+                <rect x="85" y="55" width="10" height="10" rx="2" fill="#888"/>
+                <rect x="55" y="70" width="10" height="10" rx="2" fill="#888"/>
+                <rect x="70" y="70" width="10" height="10" rx="2" fill="#888"/>
+                <rect x="55" y="85" width="10" height="10" rx="2" fill="#888"/>
+                <rect x="85" y="85" width="10" height="10" rx="2" fill="#888"/>
+              </svg>
+              <p>Fill in the form and click Generate</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="qr-info" id="qr-info" style="display:none">
+          <div class="qr-type-badge" id="qr-type-badge">URL</div>
+          <div class="qr-size-info" id="qr-size-info">256 × 256 px</div>
+        </div>
+
+        <div class="dl-buttons" id="dl-buttons" style="display:none">
+          <button class="dl-btn" onclick="downloadPNG()">
+            <span class="dl-btn-icon">⬇</span>
+            <span class="dl-btn-text">Download</span>
+            <span class="dl-btn-ext">PNG</span>
+          </button>
+          <button class="dl-btn" onclick="downloadSVG()">
+            <span class="dl-btn-icon">◈</span>
+            <span class="dl-btn-text">Download</span>
+            <span class="dl-btn-ext">SVG (Vector)</span>
+          </button>
+          <button class="dl-btn" onclick="copyToClipboard()">
+            <span class="dl-btn-icon">⎘</span>
+            <span class="dl-btn-text">Copy Image</span>
+            <span class="dl-btn-ext">Clipboard</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- HISTORY -->
+  <div class="history-section" id="history-section" style="display:none">
+    <div class="section-title">
+      Recent QR Codes
+      <button class="clear-btn" onclick="clearHistory()">Clear All</button>
+    </div>
+    <div class="history-grid" id="history-grid"></div>
+  </div>
+
+  <div class="footer">
+    Made with ♥ — All processing happens locally in your browser. No data is sent anywhere.
+  </div>
+
+</div>
+
+<script>
+  let currentTab = 'url';
+  let qrInstance = null;
+  let qrHistory = [];
+
+  // TAB SWITCHING
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      tab.classList.add('active');
+      currentTab = tab.dataset.tab;
+      document.getElementById('tab-' + currentTab).classList.add('active');
+    });
+  });
+
+  // COLOR PICKERS
+  document.getElementById('qr-color').addEventListener('input', function() {
+    document.getElementById('qr-color-swatch').style.background = this.value;
+    document.getElementById('qr-color-hex').textContent = this.value;
+  });
+  document.getElementById('bg-color').addEventListener('input', function() {
+    document.getElementById('bg-color-swatch').style.background = this.value;
+    document.getElementById('bg-color-hex').textContent = this.value;
+  });
+
+  // SIZE SLIDER
+  document.getElementById('qr-size').addEventListener('input', function() {
+    document.getElementById('qr-size-val').textContent = this.value + 'px';
+  });
+
+  // ZOOM SLIDER
+  document.getElementById('location-zoom').addEventListener('input', function() {
+    document.getElementById('location-zoom-val').textContent = this.value;
+  });
+
+  // LOCATION MODE TOGGLE
+  function toggleLocationMode() {
+    const mode = document.getElementById('location-mode').value;
+    document.getElementById('location-address-fields').style.display = mode === 'address' ? 'block' : 'none';
+    document.getElementById('location-coords-fields').style.display = mode === 'coords' ? 'block' : 'none';
+  }
+
+  // GPS DETECT
+  function detectGPS() {
+    if (!navigator.geolocation) {
+      showToast('Geolocation not supported by your browser', '⚠');
+      return;
+    }
+    const btn = document.getElementById('gps-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<span>⏳</span> Detecting...';
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude.toFixed(6);
+        const lng = pos.coords.longitude.toFixed(6);
+
+        // Switch to coords mode and fill
+        document.getElementById('location-mode').value = 'coords';
+        toggleLocationMode();
+        document.getElementById('location-lat').value = lat;
+        document.getElementById('location-lng').value = lng;
+
+        btn.disabled = false;
+        btn.innerHTML = '<span>✓</span> Location Detected!';
+        setTimeout(() => { btn.innerHTML = '<span>🎯</span> Use My Current Location'; }, 3000);
+        showToast(`Location: ${lat}, ${lng}`, '📍');
+      },
+      (err) => {
+        btn.disabled = false;
+        btn.innerHTML = '<span>🎯</span> Use My Current Location';
+        showToast('Could not get location: ' + err.message, '⚠');
+      },
+      { timeout: 10000, enableHighAccuracy: true }
+    );
+  }
+
+  // BUILD QR DATA
+  function buildQRData() {
+    switch(currentTab) {
+      case 'url': {
+        const v = document.getElementById('url-input').value.trim();
+        return v || 'https://example.com';
+      }
+      case 'text': {
+        const v = document.getElementById('text-input').value.trim();
+        return v || 'Hello World';
+      }
+      case 'wifi': {
+        const ssid = document.getElementById('wifi-ssid').value.trim();
+        const pass = document.getElementById('wifi-pass').value.trim();
+        const sec = document.getElementById('wifi-security').value;
+        const hidden = document.getElementById('wifi-hidden-toggle').classList.contains('on') ? 'true' : 'false';
+        return `WIFI:T:${sec};S:${ssid};P:${pass};H:${hidden};;`;
+      }
+      case 'contact': {
+        const fn = document.getElementById('contact-first').value.trim();
+        const ln = document.getElementById('contact-last').value.trim();
+        const ph = document.getElementById('contact-phone').value.trim();
+        const em = document.getElementById('contact-email').value.trim();
+        const url = document.getElementById('contact-url').value.trim();
+        const org = document.getElementById('contact-org').value.trim();
+        return `BEGIN:VCARD\nVERSION:3.0\nN:${ln};${fn}\nFN:${fn} ${ln}\n${ph ? 'TEL:' + ph + '\n' : ''}${em ? 'EMAIL:' + em + '\n' : ''}${url ? 'URL:' + url + '\n' : ''}${org ? 'ORG:' + org + '\n' : ''}END:VCARD`;
+      }
+      case 'email': {
+        const to = document.getElementById('email-to').value.trim();
+        const sub = encodeURIComponent(document.getElementById('email-subject').value.trim());
+        const body = encodeURIComponent(document.getElementById('email-body').value.trim());
+        return `mailto:${to}?subject=${sub}&body=${body}`;
+      }
+      case 'sms': {
+        const ph = document.getElementById('sms-phone').value.trim();
+        const msg = encodeURIComponent(document.getElementById('sms-msg').value.trim());
+        return `sms:${ph}?body=${msg}`;
+      }
+      case 'instagram': {
+        return buildIGData();
+      }
+      case 'location': {
+        const mode = document.getElementById('location-mode').value;
+        const label = document.getElementById('location-label').value.trim();
+
+        if (mode === 'coords') {
+          const lat = document.getElementById('location-lat').value.trim();
+          const lng = document.getElementById('location-lng').value.trim();
+          if (!lat || !lng) return null;
+          const zoom = document.getElementById('location-zoom').value;
+          // geo: URI opens in native map apps; query URL opens in browser
+          if (label) {
+            return `https://maps.google.com/?q=${encodeURIComponent(label)}&ll=${lat},${lng}&z=${zoom}`;
+          }
+          return `https://maps.google.com/?ll=${lat},${lng}&z=${zoom}`;
+        } else {
+          const addr = document.getElementById('location-address').value.trim();
+          if (!addr) return null;
+          return `https://maps.google.com/?q=${encodeURIComponent(addr)}`;
+        }
+      }
+    }
+  }
+
+  function generateQR() {
+    const data = buildQRData();
+    if (!data) { showToast('Please fill in the required fields', '⚠'); return; }
+
+    const size = parseInt(document.getElementById('qr-size').value);
+    const fgColor = document.getElementById('qr-color').value;
+    const bgColor = document.getElementById('bg-color').value;
+    const errLevel = document.getElementById('error-level').value;
+
+    const qrDiv = document.getElementById('qrcode');
+    qrDiv.innerHTML = '';
+
+    qrInstance = new QRCode(qrDiv, {
+      text: data,
+      width: 220,
+      height: 220,
+      colorDark: fgColor,
+      colorLight: bgColor,
+      correctLevel: QRCode.CorrectLevel[errLevel]
+    });
+
+    document.getElementById('qr-info').style.display = 'block';
+    document.getElementById('dl-buttons').style.display = 'flex';
+    document.getElementById('dl-buttons').style.flexDirection = 'column';
+
+    const labels = { url: 'URL', text: 'Text', wifi: 'Wi-Fi', contact: 'vCard', email: 'Email', sms: 'SMS', location: 'Location', instagram: 'Instagram' };
+    document.getElementById('qr-type-badge').textContent = labels[currentTab];
+    document.getElementById('qr-size-info').textContent = size + ' × ' + size + ' px';
+
+    setTimeout(() => saveToHistory(data), 300);
+    showToast('QR Code generated!', '✓');
+  }
+
+  function getCanvas() {
+    return document.querySelector('#qrcode canvas');
+  }
+
+  function downloadPNG() {
+    const canvas = getCanvas();
+    if (!canvas) return;
+    const size = parseInt(document.getElementById('qr-size').value);
+    const bigCanvas = document.createElement('canvas');
+    bigCanvas.width = size; bigCanvas.height = size;
+    const ctx = bigCanvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(canvas, 0, 0, size, size);
+    const link = document.createElement('a');
+    link.download = 'qrcode-' + currentTab + '-' + Date.now() + '.png';
+    link.href = bigCanvas.toDataURL('image/png');
+    link.click();
+    showToast('PNG downloaded!', '⬇');
+  }
+
+  function downloadSVG() {
+    const canvas = getCanvas();
+    if (!canvas) return;
+    const size = parseInt(document.getElementById('qr-size').value);
+    const dataUrl = canvas.toDataURL('image/png');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+  <image href="${dataUrl}" x="0" y="0" width="${size}" height="${size}"/>
+</svg>`;
+    const blob = new Blob([svg], { type: 'image/svg+xml' });
+    const link = document.createElement('a');
+    link.download = 'qrcode-' + currentTab + '-' + Date.now() + '.svg';
+    link.href = URL.createObjectURL(blob);
+    link.click();
+    showToast('SVG downloaded!', '⬇');
+  }
+
+  function copyToClipboard() {
+    const canvas = getCanvas();
+    if (!canvas) return;
+    canvas.toBlob(blob => {
+      try {
+        navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        showToast('Image copied to clipboard!', '⎘');
+      } catch(e) {
+        showToast('Copy not supported in this browser', '⚠');
+      }
+    });
+  }
+
+  function saveToHistory(data) {
+    const canvas = getCanvas();
+    if (!canvas) return;
+    const thumb = canvas.toDataURL('image/png');
+    qrHistory.unshift({ data, thumb, tab: currentTab, time: Date.now() });
+    if (qrHistory.length > 8) qrHistory.pop();
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const grid = document.getElementById('history-grid');
+    const section = document.getElementById('history-section');
+    if (qrHistory.length === 0) { section.style.display = 'none'; return; }
+    section.style.display = 'block';
+    grid.innerHTML = qrHistory.map((item, i) => `
+      <div class="history-item" onclick="restoreHistory(${i})">
+        <div class="history-qr"><img src="${item.thumb}" style="width:100%;height:100%;object-fit:contain" /></div>
+        <div class="history-label">${item.data.substring(0, 30)}${item.data.length > 30 ? '…' : ''}</div>
+      </div>
+    `).join('');
+  }
+
+  function restoreHistory(i) {
+    const item = qrHistory[i];
+    const tab = document.querySelector(`.tab[data-tab="${item.tab}"]`);
+    if (tab) tab.click();
+    showToast('QR code restored', '✓');
+    setTimeout(generateQR, 100);
+  }
+
+  function clearHistory() {
+    qrHistory = [];
+    renderHistory();
+  }
+
+  function showToast(msg, icon = '✓') {
+    const t = document.getElementById('toast');
+    document.getElementById('toast-msg').textContent = icon + '  ' + msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2500);
+  }
+
+  // INSTAGRAM HELPERS
+  function buildIGData() {
+    const type = document.getElementById('ig-type').value;
+    if (type === 'profile') {
+      const u = document.getElementById('ig-username').value.trim().replace(/^@/, '');
+      if (!u) return null;
+      return `https://www.instagram.com/${u}/`;
+    } else if (type === 'post') {
+      let p = document.getElementById('ig-post').value.trim();
+      if (!p) return null;
+      // If full URL, use as-is
+      if (p.startsWith('http')) return p;
+      // Strip any trailing path
+      p = p.replace(/^\/+|\/+$/g, '');
+      return `https://www.instagram.com/p/${p}/`;
+    } else if (type === 'hashtag') {
+      const h = document.getElementById('ig-hashtag').value.trim().replace(/^#/, '');
+      if (!h) return null;
+      return `https://www.instagram.com/explore/tags/${encodeURIComponent(h)}/`;
+    } else {
+      const c = document.getElementById('ig-custom').value.trim();
+      return c || null;
+    }
+  }
+
+  function updateIGPreview() {
+    const type = document.getElementById('ig-type').value;
+    // Show/hide field groups
+    document.getElementById('ig-profile-fields').style.display  = type === 'profile'  ? 'block' : 'none';
+    document.getElementById('ig-post-fields').style.display     = type === 'post'     ? 'block' : 'none';
+    document.getElementById('ig-hashtag-fields').style.display  = type === 'hashtag'  ? 'block' : 'none';
+    document.getElementById('ig-custom-fields').style.display   = type === 'custom'   ? 'block' : 'none';
+    // Live URL preview
+    const url = buildIGData();
+    const box = document.getElementById('ig-preview-box');
+    if (url) {
+      box.style.display = 'block';
+      document.getElementById('ig-preview-url').textContent = url;
+    } else {
+      box.style.display = 'none';
+    }
+  }
+
+  window.addEventListener('load', () => setTimeout(generateQR, 500));
+
+  document.querySelectorAll('.form-input').forEach(el => {
+    el.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); generateQR(); }
+    });
+  });
+</script>
+</body>
+</html>
